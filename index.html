@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Артем Банк</title>
+
+<style>
+:root{--bg:#f0f2f5;--card:#fff;--accent:#4caf50;--accent2:#2196f3;--warn:#ff9800;--text:#111}
+*{box-sizing:border-box}
+body{margin:0;font-family:Segoe UI,Roboto,Arial;background:var(--bg)}
+.screen{display:none;padding:16px;min-height:100vh}
+.screen.active{display:block}
+.card{background:var(--card);border-radius:18px;padding:16px;margin:12px 0}
+button,input{width:100%;padding:12px;margin-top:8px;border-radius:12px;border:none;font-size:16px}
+button{background:var(--accent);color:#fff;font-weight:700}
+button.secondary{background:var(--accent2)}
+button.warn{background:var(--warn)}
+button.ghost{background:transparent;border:1px solid var(--accent2);color:var(--accent2)}
+.big{font-size:32px;font-weight:900}
+.small{font-size:13px;color:#555}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="login" class="screen active">
+  <div class="card">
+    <h2>Артем Банк 🐝</h2>
+    <input id="lCard" placeholder="Номер карты">
+    <input id="lExp" placeholder="MM/YY">
+    <input id="lCvv" placeholder="CVV">
+    <button id="loginBtn">Войти</button>
+    <p id="lErr" class="small"></p>
+    <button class="ghost" id="virtLink">Создать виртуальную</button>
+  </div>
+</div>
+
+<!-- CARD TYPE -->
+<div id="cards" class="screen">
+  <div class="card">
+    <button class="virtCardBtn" data-type="debit">Дебетовая</button>
+    <button class="virtCardBtn" data-type="credit">Кредитная</button>
+    <button class="virtCardBtn" data-type="kids">Детская</button>
+    <button class="virtCardBtn" data-type="special">Спец «Муха»</button>
+  </div>
+  <button class="ghost" onclick="show('login')">Назад</button>
+</div>
+
+<!-- CARD INFO -->
+<div id="cardInfo" class="screen">
+  <div class="card">
+    <h3>Виртуальная карта</h3>
+    <p><b>Тип:</b> <span id="ciType"></span></p>
+    <p><b>Номер:</b> <span id="ciNum"></span></p>
+    <p><b>Срок:</b> <span id="ciExp"></span></p>
+    <p><b>CVV:</b> <span id="ciCvv"></span></p>
+    <p class="small">Сохрани данные карты</p>
+  </div>
+  <button class="secondary" onclick="show('login')">Перейти ко входу</button>
+</div>
+
+<!-- DASH -->
+<div id="dash" class="screen">
+  <div class="card">
+    <div id="bal" class="big"></div>
+    <div id="meta" class="small"></div>
+  </div>
+  <button id="adminBtn" class="warn" style="display:none">АДМИН</button>
+  <button class="ghost" onclick="logout()">Выйти</button>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+let users = JSON.parse(localStorage.getItem('users') || '{}');
+const ADMIN = '0101 0202 0303 0404';
+let cur = null;
+
+const $ = id => document.getElementById(id);
+const show = id => {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  $(id).classList.add('active');
+};
+const save = ()=>localStorage.setItem('users', JSON.stringify(users));
+
+const genCard = ()=>[0,0,0,0].map(()=>Math.floor(1000+Math.random()*9000)).join(' ');
+const genExp = ()=>{
+  const d=new Date();
+  return String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getFullYear()+3).slice(-2);
+};
+
+/// ADMIN CARD
+if(!users[ADMIN]){
+  users[ADMIN]={
+    type:'special',
+    balance:Infinity,
+    cvv:'132',
+    exp:'01/30',
+    pin:'1323'
+  };
+  save();
+}
+
+/// CREATE VIRTUAL
+function createVirtual(type){
+  const num=genCard();
+  const card={
+    type,
+    balance:type==='credit'?10000:type==='kids'?1000:100,
+    cvv:String(Math.floor(100+Math.random()*900)),
+    exp:genExp()
+  };
+  users[num]=card;
+  save();
+
+  $('ciType').textContent=type;
+  $('ciNum').textContent=num;
+  $('ciExp').textContent=card.exp;
+  $('ciCvv').textContent=card.cvv;
+
+  show('cardInfo');
+}
+
+/// LOGIN
+function login(){
+  const c=$('lCard').value.trim();
+  const e=$('lExp').value.trim();
+  const v=$('lCvv').value.trim();
+  if(!users[c]) return $('lErr').textContent='Карта не существует';
+  if(users[c].cvv!==v || users[c].exp!==e)
+    return $('lErr').textContent='Неверные данные';
+  cur=c;
+  openDash();
+}
+
+function openDash(){
+  const u=users[cur];
+  $('bal').textContent=(u.balance===Infinity?'∞':u.balance)+' ₽';
+  $('meta').textContent=`${u.type} • CVV ${u.cvv} • до ${u.exp}`;
+  $('adminBtn').style.display=cur===ADMIN?'block':'none';
+  show('dash');
+}
+
+function logout(){cur=null;show('login');}
+
+$('loginBtn').onclick=login;
+$('virtLink').onclick=()=>show('cards');
+document.querySelectorAll('.virtCardBtn')
+  .forEach(b=>b.onclick=()=>createVirtual(b.dataset.type));
+
+})();
+</script>
+
+</body>
+</html>
